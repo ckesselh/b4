@@ -31,7 +31,7 @@ pub fn run(command: &CategoriesCommand, globals: &Globals) -> Result<(), Error> 
 
 /// `b4 categories list`: print the category tree.
 fn list(_args: &CategoriesListArgs, globals: &Globals) -> Result<(), Error> {
-    let database = Database::open(&globals.db)?;
+    let database = super::database(globals)?;
     let table = table(&database, globals.format())?;
     output::print_table(&table, globals)
 }

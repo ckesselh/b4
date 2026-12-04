@@ -525,6 +525,7 @@ fn decrypted_demo() -> (tempfile::TempDir, std::path::PathBuf) {
         .args(["decrypt", DEMO_VAULT, database.to_str().unwrap()])
         .args(["--password-stdin", "--quiet"])
         .env_remove("B4_DB")
+        .env_remove("B4_VAULT")
         .env_remove("B4_PASSWORD")
         .env_remove("B4_ASKPASS")
         .env_remove("SSH_ASKPASS")

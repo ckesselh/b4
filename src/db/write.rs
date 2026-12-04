@@ -440,8 +440,9 @@ fn open(path: &Path) -> Result<Connection, Error> {
         })
 }
 
-/// Create the schema and load every table.
-fn fill(
+/// Create the schema and load every table: into the file of [`write()`], or
+/// into memory for `--vault`.
+pub fn fill(
     connection: &Connection,
     snapshot: &Snapshot,
     source: &Source<'_>,

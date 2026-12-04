@@ -4,7 +4,7 @@
 .SH NAME
 b4\-bookings\-summary \- Count and sum up bookings by month, year, category, payee or account
 .SH SYNOPSIS
-\fBb4 bookings summary\fR <\fB\-\-by\fR> [\fB\-\-db\fR] [\fB\-\-account\fR] [\fB\-o\fR|\fB\-\-output\fR] [\fB\-\-from\fR] [\fB\-\-no\-header\fR] [\fB\-q\fR|\fB\-\-quiet\fR] [\fB\-\-to\fR] [\fB\-\-filter\fR] [\fB\-\-payee\fR] [\fB\-\-category\fR] [\fB\-\-uncategorized\fR] [\fB\-\-min\fR] [\fB\-\-max\fR] [\fB\-\-debit\fR] [\fB\-\-credit\fR] [\fB\-\-pending\fR] [\fB\-\-booked\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] 
+\fBb4 bookings summary\fR <\fB\-\-by\fR> [\fB\-\-db\fR] [\fB\-\-account\fR] [\fB\-\-vault\fR] [\fB\-\-from\fR] [\fB\-o\fR|\fB\-\-output\fR] [\fB\-\-no\-header\fR] [\fB\-\-to\fR] [\fB\-\-filter\fR] [\fB\-q\fR|\fB\-\-quiet\fR] [\fB\-\-payee\fR] [\fB\-\-category\fR] [\fB\-\-uncategorized\fR] [\fB\-\-min\fR] [\fB\-\-max\fR] [\fB\-\-debit\fR] [\fB\-\-credit\fR] [\fB\-\-pending\fR] [\fB\-\-booked\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] 
 .SH DESCRIPTION
 Count and sum up bookings by month, year, category, payee or account
 .PP
@@ -97,6 +97,14 @@ Only bookings the bank has booked
 Database file: written by `decrypt`, read by every other command
 .RS
 May also be specified with the \fBB4_DB\fR environment variable. 
+.RE
+.TP
+\fB\-\-vault\fR \fI<VAULT>\fR
+Vault to query directly, instead of the database file
+
+The query commands decrypt this vault into memory and read it there: no database file is read or written, and nothing decrypted is left on disk when the command ends. The password is needed on every call; it comes from B4_PASSWORD, a prompt or, without a terminal, an askpass program, as for `b4 decrypt`. decrypt, info and status ignore this option.
+.RS
+May also be specified with the \fBB4_VAULT\fR environment variable. 
 .RE
 .TP
 \fB\-o\fR, \fB\-\-output\fR \fI<FORMAT>\fR

@@ -34,6 +34,7 @@ fn b4(args: &[&str]) -> Command {
     command
         .args(args)
         .env_remove("B4_DB")
+        .env_remove("B4_VAULT")
         .env_remove("B4_PASSWORD")
         .env_remove("B4_ASKPASS")
         .env_remove("SSH_ASKPASS")

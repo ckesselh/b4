@@ -140,6 +140,26 @@ pub struct Globals {
     )]
     pub db: PathBuf,
 
+    /// Vault to query directly, instead of the database file
+    ///
+    /// The query commands decrypt this vault into memory and read it there:
+    /// no database file is read or written, and nothing decrypted is left on
+    /// disk when the command ends. The password is needed on every call; it
+    /// comes from B4_PASSWORD, a prompt or, without a terminal, an askpass
+    /// program, as for `b4 decrypt`. decrypt, info and status ignore this
+    /// option.
+    #[arg(
+        long = "vault",
+        id = "query_vault",
+        global = true,
+        env = "B4_VAULT",
+        value_name = "VAULT",
+        value_parser = parse_path,
+        value_hint = ValueHint::FilePath,
+        help_heading = GLOBAL_OPTIONS
+    )]
+    pub vault: Option<PathBuf>,
+
     /// Output format [default: table]
     ///
     /// table is made for reading: line breaks, control characters and text

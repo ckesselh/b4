@@ -51,7 +51,7 @@ const TEMP_NAME_ATTEMPTS: u32 = 16;
 /// One line per file goes to standard error, unless `--quiet` is given.
 pub fn run(args: &ExportArgs, globals: &Globals) -> Result<(), Error> {
     let format = file_format(args.format, globals.output)?;
-    let database = Database::open(&globals.db)?;
+    let database = super::database(globals)?;
     let relations = selection(&database, &args.tables)?;
     for relation in &relations {
         check_file_name(&relation.name)?;

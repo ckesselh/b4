@@ -4,6 +4,16 @@ All notable changes to b4 are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `--vault <VAULT>` (or `B4_VAULT`): the query commands decrypt the vault into
+  memory and answer from there, without a database file. Nothing decrypted is
+  written to disk; the password is asked for on every call. The sandbox of
+  `b4 sql` is the same as for a file, except that statements may change the
+  database in memory, which is gone when the command ends.
+
 ## [0.1.0] - 2026-10-11
 
 First release.

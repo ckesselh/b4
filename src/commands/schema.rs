@@ -17,7 +17,7 @@ use crate::Error;
 /// `COMMENT ON COLUMN`, written by `decrypt`), not from the code, so they
 /// describe the database at hand. The description is the flexible column.
 pub fn run(args: &SchemaArgs, globals: &Globals) -> Result<(), Error> {
-    let database = Database::open(&globals.db)?;
+    let database = super::database(globals)?;
     let table = match &args.table {
         Some(name) => columns_of(&database, name)?,
         None => relations_of(&database)?,

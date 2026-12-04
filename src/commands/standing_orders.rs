@@ -69,7 +69,7 @@ pub fn run(command: &StandingOrdersCommand, globals: &Globals) -> Result<(), Err
 ///   bank Banking4 computes it and b4 does not, so the cell is empty.
 /// * `json`, `jsonl`, `csv`, for programs: the columns of [`LIST_COLUMNS`].
 fn list(args: &StandingOrdersListArgs, globals: &Globals) -> Result<(), Error> {
-    let database = Database::open(&globals.db)?;
+    let database = super::database(globals)?;
     let table = list_table(&database, args, globals.format() == Format::Table)?;
     output::print_table(&table, globals)
 }
