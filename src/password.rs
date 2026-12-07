@@ -145,9 +145,9 @@ pub enum PasswordError {
 
     /// None of the sources is available.
     #[error(
-        "no password available: pipe it to --password-stdin, set the environment \
-         variable {ENV_VAR}, run b4 in a terminal to be asked for it, or name a \
-         program that asks for it in {ASKPASS_ENV_VAR}"
+        "no password available: set the environment variable {ENV_VAR}, run b4 in \
+         a terminal to be asked for it, name a program that asks for it in \
+         {ASKPASS_ENV_VAR}, or pipe it to `b4 decrypt --password-stdin`"
     )]
     Unavailable(#[source] io::Error),
 

@@ -35,6 +35,7 @@ fn b4(args: &[&str]) -> Command {
     command
         .args(args)
         .env_remove("B4_DB")
+        .env_remove("B4_VAULT")
         .env_remove("B4_PASSWORD")
         .env_remove("B4_ASKPASS")
         .env_remove("SSH_ASKPASS")
@@ -2163,6 +2164,132 @@ fn no_command_writes_to_the_vault() {
     assert_eq!(fs::metadata(&vault).unwrap().modified().unwrap(), old);
     // No lock file, no journal, nothing beside it.
     assert_eq!(work.files(), ["b4.duckdb", "demo.sub", "export"]);
+}
+
+// --- --vault: the vault decrypted into memory ---
+
+/// `b4 --vault <demo vault> <args>` with `password` in `B4_PASSWORD`, run in
+/// the work directory.
+fn query_vault(work: &Work, password: &str, args: &[&str]) -> Output {
+    let vault = work.vault();
+    let mut command = b4(&["--vault", vault.to_str().unwrap()]);
+    command
+        .args(args)
+        .env("B4_PASSWORD", password)
+        .current_dir(work.dir.path());
+    command.output().expect("cannot run b4")
+}
+
+#[test]
+fn vault_answers_every_query_like_the_decrypted_database() {
+    let work = Work::decrypted();
+    let queries: [&[&str]; 7] = [
+        &["accounts", "list", "--all"],
+        &["bookings", "list"],
+        &["bookings", "summary", "--by", "category"],
+        &["categories", "list"],
+        &["payees", "list"],
+        &["standing-orders", "list"],
+        &[
+            "sql",
+            "select * from meta where key <> 'decrypted_at' order by key",
+        ],
+    ];
+    for query in queries {
+        let args: Vec<&str> = query.iter().copied().chain(["--output", "jsonl"]).collect();
+        let from_file = work.run(&args);
+        let from_vault = query_vault(&work, PASSWORD, &args);
+        assert_eq!(
+            exit_code(&from_vault),
+            0,
+            "{query:?}: {}",
+            stderr(&from_vault)
+        );
+        assert!(!stdout(&from_file).is_empty(), "{query:?}");
+        assert_eq!(stdout(&from_vault), stdout(&from_file), "{query:?}");
+    }
+}
+
+#[test]
+fn vault_leaves_nothing_on_disk() {
+    let work = Work::new();
+    let before = fs::read(work.vault()).unwrap();
+
+    let output = query_vault(&work, PASSWORD, &["bookings", "list"]);
+    assert_eq!(exit_code(&output), 0, "{}", stderr(&output));
+    assert!(!stdout(&output).is_empty());
+
+    // A statement that writes changes memory only; one that reaches for a
+    // file is refused.
+    let output = query_vault(
+        &work,
+        PASSWORD,
+        &[
+            "sql",
+            "create table t as select 1 as x; select count(*) as n from t",
+        ],
+    );
+    assert_eq!(exit_code(&output), 0, "{}", stderr(&output));
+    let output = query_vault(&work, PASSWORD, &["sql", "copy accounts to 'leak.csv'"]);
+    assert_ne!(exit_code(&output), 0);
+    assert!(
+        stderr(&output).contains("LocalFileSystem has been disabled"),
+        "{}",
+        stderr(&output)
+    );
+
+    assert_eq!(fs::read(work.vault()).unwrap(), before);
+    assert_eq!(work.files(), ["demo.sub"]);
+}
+
+#[test]
+fn vault_with_a_wrong_password_fails_and_prints_nothing() {
+    let work = Work::new();
+    let output = query_vault(&work, "nope", &["accounts", "list"]);
+    assert_eq!(exit_code(&output), 1);
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).contains("wrong password"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(work.files(), ["demo.sub"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn vault_without_a_password_source_says_where_one_can_come_from() {
+    // With a terminal b4 asks there, and this test would wait for the answer.
+    if fs::File::open("/dev/tty").is_ok() {
+        eprintln!("skipped: this test run has a terminal");
+        return;
+    }
+    let work = Work::new();
+    let vault = work.vault();
+    let output = b4(&["--vault", vault.to_str().unwrap(), "accounts", "list"])
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        .output()
+        .unwrap();
+    assert_eq!(exit_code(&output), 1);
+    let message = stderr(&output);
+    assert!(message.contains("no password available"), "{message}");
+    assert!(message.contains("B4_PASSWORD"), "{message}");
+}
+
+#[test]
+fn vault_is_ignored_by_decrypt() {
+    let work = Work::new();
+    let mut command = b4(&[
+        "decrypt",
+        work.vault().to_str().unwrap(),
+        work.db().to_str().unwrap(),
+        "--password-stdin",
+    ]);
+    command.env("B4_VAULT", "/nonexistent/other.sub");
+    let output = run_with_stdin(command, &format!("{PASSWORD}\n"));
+    assert_eq!(exit_code(&output), 0, "{}", stderr(&output));
+    assert_eq!(work.files(), ["b4.duckdb", "demo.sub"]);
 }
 
 // --- vaults that cannot be decrypted ---

@@ -17,9 +17,12 @@
 //! * Failures are returned as [`Error`]; `main` prints them and sets the exit
 //!   status. A lower-layer error gets a `From` conversion built on
 //!   [`Error::from_error`].
-//! * Only `decrypt`, `info` and `status` ever open a vault, and only `decrypt`
-//!   needs its password. Every other command opens the database of
-//!   `globals.db` with [`Database::open`](crate::db::read::Database::open):
+//! * Without `--vault`, only `decrypt`, `info` and `status` ever open a vault,
+//!   and only `decrypt` needs its password. Every other command opens its
+//!   database with [`database`]: with `--vault` the vault decrypted into
+//!   memory ([`Database::in_memory`](crate::db::read::Database::in_memory)),
+//!   else the file of `globals.db` with
+//!   [`Database::open`](crate::db::read::Database::open):
 //!   read-only and sandboxed (the file system disabled, so no other file, no
 //!   `ATTACH`, no extension and no network; the configuration locked; at most
 //!   1 GiB of memory and nothing spilled to disk). A file that is missing,
@@ -64,8 +67,18 @@ mod status;
 #[cfg(test)]
 mod testdb;
 
-use crate::cli::{Cli, Command};
+use crate::cli::{Cli, Command, Globals};
+use crate::db::read::Database;
 use crate::Error;
+
+/// The database a query command reads: with `--vault` that vault, decrypted
+/// into memory; otherwise the file of `--db`.
+fn database(globals: &Globals) -> Result<Database, Error> {
+    match &globals.vault {
+        Some(vault) => decrypt::into_memory(vault),
+        None => Database::open(&globals.db),
+    }
+}
 
 /// Dispatch to the command selected on the command line.
 pub fn run(cli: &Cli) -> Result<(), Error> {

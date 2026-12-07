@@ -4,7 +4,7 @@
 .SH NAME
 b4\-categories \- List categories
 .SH SYNOPSIS
-\fBb4 categories\fR [\fB\-\-db\fR] [\fB\-o\fR|\fB\-\-output\fR] [\fB\-\-no\-header\fR] [\fB\-q\fR|\fB\-\-quiet\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
+\fBb4 categories\fR [\fB\-\-db\fR] [\fB\-\-vault\fR] [\fB\-o\fR|\fB\-\-output\fR] [\fB\-\-no\-header\fR] [\fB\-q\fR|\fB\-\-quiet\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
 List categories
 .SH OPTIONS
@@ -20,6 +20,14 @@ Print version
 Database file: written by `decrypt`, read by every other command
 .RS
 May also be specified with the \fBB4_DB\fR environment variable. 
+.RE
+.TP
+\fB\-\-vault\fR \fI<VAULT>\fR
+Vault to query directly, instead of the database file
+
+The query commands decrypt this vault into memory and read it there: no database file is read or written, and nothing decrypted is left on disk when the command ends. The password is needed on every call; it comes from B4_PASSWORD, a prompt or, without a terminal, an askpass program, as for `b4 decrypt`. decrypt, info and status ignore this option.
+.RS
+May also be specified with the \fBB4_VAULT\fR environment variable. 
 .RE
 .TP
 \fB\-o\fR, \fB\-\-output\fR \fI<FORMAT>\fR

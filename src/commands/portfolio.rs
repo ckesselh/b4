@@ -65,7 +65,7 @@ pub fn run(command: &PortfolioCommand, globals: &Globals) -> Result<(), Error> {
 /// * `json`, `jsonl`, `csv`, for programs: the columns of [`LIST_COLUMNS`],
 ///   quantities and prices exact.
 fn list(args: &PortfolioListArgs, globals: &Globals) -> Result<(), Error> {
-    let database = Database::open(&globals.db)?;
+    let database = super::database(globals)?;
     let table = list_table(&database, args, globals.format() == Format::Table)?;
     output::print_table(&table, globals)
 }

@@ -44,6 +44,8 @@ result is an ordinary DuckDB file that you can query with `b4`, with the
   22,000 bookings decrypts in well under a second.
 - **Decrypt once, query freely.** The password is needed for `b4 decrypt` only.
   Delete the database file and the data is locked away again.
+- **Or keep nothing on disk.** With `--vault` every command decrypts the vault
+  into memory instead ([details](#without-a-database-file---vault)).
 - **Asks where you are.** On a terminal `b4 decrypt` prompts without echo;
   started without one, it asks in a dialog through an askpass program, so an
   agent can refresh the database without the password passing through it.
@@ -400,6 +402,32 @@ You can open the file with any DuckDB client as well:
 ```console
 $ duckdb -readonly b4.duckdb "select * from bookings_view limit 5"
 ```
+
+### Without a database file: `--vault`
+
+The database file holds your bank data unencrypted until you delete it. If
+you would rather not have it on disk at all, name the vault with `--vault`
+(or `B4_VAULT`) and leave `b4 decrypt` out:
+
+```console
+$ b4 --vault ~/Banking/Haushaltsbuch.sub bookings list --uncategorized
+Password:
+$ export B4_VAULT=~/Banking/Haushaltsbuch.sub
+$ b4 bookings summary --by category --from 2025
+Password:
+```
+
+Every query command then decrypts the vault into memory, answers from there
+and forgets it when it ends; nothing decrypted is written anywhere. The
+database in memory is the same as the file, with the same sandbox for
+`b4 sql`, except that a statement may change it: it cannot be read-only
+while it is being filled, and whatever is changed is gone with the process.
+
+The price is the password on every call (a prompt, `B4_PASSWORD`, or an
+askpass program as for `b4 decrypt`; `--password-stdin` is not offered,
+because standard input belongs to the command, as in `b4 sql -`) and the
+decryption on every call, which takes a fraction of a second for a vault of
+a few megabytes. `decrypt`, `info` and `status` ignore `--vault`.
 
 ## For agents and scripts
 

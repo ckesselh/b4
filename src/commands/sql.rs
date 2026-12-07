@@ -3,7 +3,7 @@
 use std::io::Read;
 
 use crate::cli::{Globals, SqlArgs};
-use crate::db::read::{is_file_system_refusal, is_refusal, Database, CHUNK_ROWS};
+use crate::db::read::{is_file_system_refusal, is_refusal, CHUNK_ROWS};
 use crate::error::Context;
 use crate::output::TableStream;
 use crate::Error;
@@ -78,7 +78,7 @@ pub fn run(args: &SqlArgs, globals: &Globals) -> Result<(), Error> {
         args.query.clone()
     };
 
-    let database = Database::open(&globals.db)?;
+    let database = super::database(globals)?;
     let mut stream = None;
     database
         .for_each_chunk(&query, &[], &[], CHUNK_ROWS, |chunk| {

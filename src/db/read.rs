@@ -44,6 +44,11 @@
 //! with, because the file system has to be disabled after the file is open,
 //! and that is a setting too.
 //!
+//! A database in memory ([`Database::in_memory`], `--vault`) gets 2. and 3.
+//! in the same way. It cannot get 1., because it has to be filled first; a
+//! statement that changes it changes only memory that is gone when the
+//! process ends.
+//!
 //! ## Memory
 //!
 //! DuckDB may use at most [`MEMORY_LIMIT_BYTES`] (1 GiB), or its own default
@@ -434,7 +439,42 @@ impl Database {
         Ok(database)
     }
 
-    /// The path the database was opened from.
+    /// A database that exists in memory only: created empty, filled by
+    /// `fill` and then sealed like one that [`open`](Database::open) reads
+    /// from a file. `path` is the vault it comes from, for messages.
+    ///
+    /// Memory cannot be opened read-only and filled at once, so a statement
+    /// from outside can change it. That reaches nothing beyond this process:
+    /// the file system is disabled and the configuration locked before such a
+    /// statement runs, exactly as for a file, and the data is gone when the
+    /// process ends.
+    pub fn in_memory(
+        path: &Path,
+        fill: impl FnOnce(&Connection) -> Result<(), Error>,
+    ) -> Result<Database, Error> {
+        let failed = |error: duckdb::Error| {
+            Error::new(format!(
+                "cannot create the database in memory: {}",
+                message_of(&error)
+            ))
+        };
+        let connection = memory_config()
+            .and_then(Connection::open_in_memory_with_flags)
+            .map_err(failed)?;
+        fill(&connection)?;
+        seal(&connection).map_err(failed)?;
+        let mut database = Database {
+            connection,
+            path: path.to_path_buf(),
+            meta: BTreeMap::new(),
+        };
+        database.meta = database.read_meta()?;
+        database.check_schema_version()?;
+        Ok(database)
+    }
+
+    /// The path the database was opened from, or for one in memory the vault
+    /// it was filled from.
     pub fn path(&self) -> &Path {
         &self.path
     }
@@ -733,8 +773,13 @@ pub fn is_file_system_refusal(message: &str) -> bool {
 /// The configuration a reading connection is opened with. [`seal`] completes
 /// it. See the module documentation.
 fn open_config() -> duckdb::Result<Config> {
+    memory_config()?.access_mode(AccessMode::ReadOnly)
+}
+
+/// [`open_config`] without read-only, which a database in memory cannot be
+/// while it is filled. See [`Database::in_memory`].
+fn memory_config() -> duckdb::Result<Config> {
     Config::default()
-        .access_mode(AccessMode::ReadOnly)?
         .enable_external_access(false)?
         .enable_autoload_extension(false)?
         .with("autoinstall_known_extensions", "false")?

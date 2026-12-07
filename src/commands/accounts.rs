@@ -80,7 +80,7 @@ pub fn run(command: &AccountsCommand, globals: &Globals) -> Result<(), Error> {
 ///   `--all` a column says which accounts are hidden.
 /// * `json`, `jsonl`, `csv`, for programs: the columns of [`LIST_COLUMNS`].
 fn list(args: &AccountsListArgs, globals: &Globals) -> Result<(), Error> {
-    let database = Database::open(&globals.db)?;
+    let database = super::database(globals)?;
     let table = list_table(&database, args, globals.format() == Format::Table)?;
     output::print_table(&table, globals)
 }
@@ -179,7 +179,7 @@ fn list_table(
 /// Table output shows the fields that have a value; the machine formats have
 /// every field.
 fn show(args: &AccountsShowArgs, globals: &Globals) -> Result<(), Error> {
-    let database = Database::open(&globals.db)?;
+    let database = super::database(globals)?;
     let table = show_table(&database, &args.account)?;
     let for_people = globals.format() == Format::Table;
     output::print_record(&record::of_row(&table, 0, for_people), globals)

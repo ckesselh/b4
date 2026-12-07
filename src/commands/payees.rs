@@ -44,7 +44,7 @@ pub fn run(command: &PayeesCommand, globals: &Globals) -> Result<(), Error> {
 
 /// `b4 payees list [--filter <TEXT>]`: print the address book.
 fn list(args: &PayeesListArgs, globals: &Globals) -> Result<(), Error> {
-    let database = Database::open(&globals.db)?;
+    let database = super::database(globals)?;
     let table = table(&database, args.filter.as_deref(), globals.format())?;
     output::print_table(&table, globals)
 }

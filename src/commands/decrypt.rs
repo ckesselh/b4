@@ -1,10 +1,12 @@
-//! `b4 decrypt <VAULT> [OUT]`: decrypt a vault into a DuckDB database.
+//! `b4 decrypt <VAULT> [OUT]`: decrypt a vault into a DuckDB database; and
+//! `--vault`, which decrypts it into memory for a query command.
 
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::cli::{DecryptArgs, Globals};
+use crate::db::read::Database;
 use crate::db::write::{self, Source, Written};
 use crate::db::{self, schema};
 use crate::error::Context;
@@ -30,40 +32,83 @@ use crate::{output, password, Error};
 /// entries left unread, the warnings and where the database is; `--quiet`
 /// leaves only the warnings. Nothing is written to standard output.
 pub fn run(args: &DecryptArgs, globals: &Globals) -> Result<(), Error> {
-    let vault_path = absolute(&args.vault);
     let target = args.target(globals);
 
     // Everything that can be refused without the password is refused before
     // asking for it.
-    write::check_target(target, &vault_path)?;
-    let bytes = read_vault(&args.vault)?;
+    write::check_target(target, &absolute(&args.vault))?;
+    let unlocked = unlock(&args.vault, args.password_stdin)?;
+    let written = write::write(&unlocked.snapshot, &unlocked.source(), target)?;
+    report(&unlocked.snapshot, &written, target, globals);
+    Ok(())
+}
+
+/// `--vault`: decrypt the vault at `path` into a database in memory, for a
+/// query command. Nothing is written to disk. The password comes from
+/// `B4_PASSWORD`, a prompt or, without a terminal, a program that asks for
+/// it, as for `b4 decrypt` without `--password-stdin`: standard input
+/// belongs to the command (`b4 sql -`).
+pub fn into_memory(path: &Path) -> Result<Database, Error> {
+    let unlocked = unlock(path, false)?;
+    Database::in_memory(&unlocked.path, |connection| {
+        write::fill(connection, &unlocked.snapshot, &unlocked.source()).map(drop)
+    })
+}
+
+/// A vault read, unlocked and loaded, with what the database records about
+/// its file.
+struct Unlocked {
+    vault: Vault,
+    snapshot: Snapshot,
+    /// [`absolute`] path of the vault file.
+    path: PathBuf,
+    size: u64,
+    checksum: String,
+}
+
+impl Unlocked {
+    fn source(&self) -> Source<'_> {
+        Source {
+            path: &self.path,
+            header: self.vault.header(),
+            size: self.size,
+            checksum: &self.checksum,
+        }
+    }
+}
+
+/// Read the vault at `path`, obtain the password and unlock and load it.
+/// `from_stdin` is the `--password-stdin` flag.
+///
+/// The vault is opened for reading only, read once into memory and closed;
+/// the password is used to unlock and dropped at once.
+fn unlock(path: &Path, from_stdin: bool) -> Result<Unlocked, Error> {
+    let bytes = read_vault(path)?;
     let checksum = db::content_checksum(&bytes);
     let size = bytes.len() as u64;
     let naming = |error: VaultError| {
-        Error::from(error).context(format!("cannot decrypt {}", args.vault.display()))
+        Error::from(error).context(format!("cannot decrypt {}", path.display()))
     };
     let mut vault = Vault::from_bytes(bytes).map_err(naming)?;
     if vault.header().is_device_bound() {
         return Err(naming(VaultError::DeviceBound));
     }
 
-    let password = password::obtain(args.password_stdin, &args.vault)?;
+    let password = password::obtain(from_stdin, path)?;
     let unlocked = vault.unlock(password.expose());
     drop(password);
     unlocked.map_err(naming)?;
 
     let snapshot = load::load(&vault).map_err(|error| {
-        Error::from(error).context(format!("cannot decrypt {}", args.vault.display()))
+        Error::from(error).context(format!("cannot decrypt {}", path.display()))
     })?;
-    let source = Source {
-        path: &vault_path,
-        header: vault.header(),
+    Ok(Unlocked {
+        vault,
+        snapshot,
+        path: absolute(path),
         size,
-        checksum: &checksum,
-    };
-    let written = write::write(&snapshot, &source, target)?;
-    report(&snapshot, &written, target, globals);
-    Ok(())
+        checksum,
+    })
 }
 
 /// `path` as an absolute path, without resolving links: what `b4 status`

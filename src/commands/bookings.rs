@@ -88,7 +88,7 @@ pub fn run(command: &BookingsCommand, globals: &Globals) -> Result<(), Error> {
 /// * `json`, `jsonl`, `csv`, for programs: the columns of [`LIST_COLUMNS`]
 ///   under their schema names, complete and unformatted.
 fn list(args: &BookingsListArgs, globals: &Globals) -> Result<(), Error> {
-    let database = Database::open(&globals.db)?;
+    let database = super::database(globals)?;
     let table = list_table(&database, args, globals.format() == Format::Table)?;
     output::print_table(&table, globals)
 }
@@ -185,7 +185,7 @@ fn order_by(sort: BookingSort, reverse: bool) -> String {
 /// * `jsonl`: one object per booking and line; `csv`: a header and one row
 ///   per booking.
 fn show(args: &BookingsShowArgs, globals: &Globals) -> Result<(), Error> {
-    let database = Database::open(&globals.db)?;
+    let database = super::database(globals)?;
     let table = show_table(&database, args)?;
     if globals.format() == Format::Table {
         for index in 0..table.len() {
@@ -277,7 +277,7 @@ fn show_table(database: &Database, args: &BookingsShowArgs) -> Result<Table, Err
 /// The group without a value is `null` in the machine formats, and `(no
 /// date)` or `(none)` in table output.
 fn summary(args: &BookingsSummaryArgs, globals: &Globals) -> Result<(), Error> {
-    let database = Database::open(&globals.db)?;
+    let database = super::database(globals)?;
     let table = summary_table(&database, args, globals.format() == Format::Table)?;
     output::print_table(&table, globals)
 }
